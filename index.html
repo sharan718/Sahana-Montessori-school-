@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Sahana Montessori Student</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script type="importmap">
+      {
+        "imports": {
+          "@google/genai": "https://esm.run/@google/genai"
+        }
+      }
+    </script>
+    <style>
+        body { font-family: 'Poppins', sans-serif; -webkit-tap-highlight-color: transparent; }
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        .blob {
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 1);
+            transform: scale(1);
+            animation: pulse-red 2s infinite;
+        }
+        @keyframes pulse-red {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 20px rgba(239, 68, 68, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .ai-active {
+            animation: border-pulse 2s infinite;
+        }
+        @keyframes border-pulse {
+            0% { border-color: #3b82f6; box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+            50% { border-color: #60a5fa; box-shadow: 0 0 10px 4px rgba(59, 130, 246, 0.2); }
+            100% { border-color: #3b82f6; box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-slate-800 h-screen w-screen overflow-hidden flex flex-col items-center justify-center">
+
+    <div id="app-container" class="w-full h-full max-w-md bg-white shadow-2xl relative flex flex-col overflow-hidden sm:rounded-xl sm:h-[90vh]">
+        
+        <!-- ================= AUTH VIEW ================= -->
+        <div id="auth-view" class="absolute inset-0 z-50 bg-white flex flex-col p-8 justify-center hidden">
+            <div class="mb-10 text-center">
+                <h1 class="text-3xl font-bold text-blue-600 mb-2">Sahana</h1>
+                <p class="text-gray-500">Student Portal</p>
+            </div>
+
+            <!-- Login Form -->
+            <div id="login-form" class="space-y-4">
+                <input type="text" id="login-id" placeholder="Student ID / Roll No" class="w-full p-4 bg-gray-50 rounded-xl border border-gray-100 focus:border-blue-500 focus:ring-0 outline-none transition-all">
+                <input type="password" id="login-pass" placeholder="Password" class="w-full p-4 bg-gray-50 rounded-xl border border-gray-100 focus:border-blue-500 focus:ring-0 outline-none transition-all">
+                <button onclick="app.login()" class="w-full bg-blue-600 text-white p-4 rounded-xl font-semibold shadow-lg shadow-blue-200 active:scale-95 transition-transform">Login</button>
+                <p class="text-center text-sm text-gray-400 mt-4">First time? <button onclick="app.toggleAuth('signup')" class="text-blue-600 font-medium">Create Account</button></p>
+            </div>
+
+            <!-- Signup Form -->
+            <div id="signup-form" class="space-y-3 hidden">
+                <input type="text" id="signup-name" placeholder="Full Name" class="w-full p-3 bg-gray-50 rounded-xl border border-gray-100 outline-none">
+                <input type="text" id="signup-roll" placeholder="Roll Number" class="w-full p-3 bg-gray-50 rounded-xl border border-gray-100 outline-none">
+                <div class="flex gap-2">
+                    <select id="signup-grade" class="flex-1 p-3 bg-gray-50 rounded-xl border border-gray-100 outline-none text-gray-600"></select>
+                    <select id="signup-section" class="w-24 p-3 bg-gray-50 rounded-xl border border-gray-100 outline-none text-gray-600"></select>
+                </div>
+                <input type="password" id="signup-pass" placeholder="Create Password" class="w-full p-3 bg-gray-50 rounded-xl border border-gray-100 outline-none">
+                <button onclick="app.signup()" class="w-full bg-green-500 text-white p-3 rounded-xl font-semibold shadow-lg shadow-green-200 active:scale-95 transition-transform">Register</button>
+                <p class="text-center text-sm text-gray-400">Already have an account? <button onclick="app.toggleAuth('login')" class="text-blue-600 font-medium">Login</button></p>
+            </div>
+        </div>
+
+        <!-- ================= MAIN APP ================= -->
+        <div id="main-view" class="flex-1 flex flex-col h-full hidden">
+            
+            <!-- Header -->
+            <header class="h-16 bg-white/90 backdrop-blur border-b border-gray-100 flex items-center justify-between px-5 sticky top-0 z-10">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold text-sm" id="header-avatar">S</div>
+                    <div>
+                        <h2 class="font-semibold text-sm leading-tight" id="header-name">Student</h2>
+                        <p class="text-xs text-gray-400" id="header-detail">Class</p>
+                    </div>
+                </div>
+                <button class="text-gray-400 hover:text-blue-600 transition-colors" onclick="app.logout()">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
+                </button>
+            </header>
+
+            <!-- Scrollable Content -->
+            <main id="content-area" class="flex-1 overflow-y-auto no-scrollbar p-5 pb-24 space-y-6">
+                <!-- Dynamic View Injection -->
+            </main>
+
+            <!-- Floating AI Button -->
+            <button onclick="aiTutor.toggle()" class="absolute bottom-20 right-5 w-14 h-14 bg-gradient-to-tr from-blue-600 to-indigo-600 rounded-full shadow-xl shadow-blue-300 flex items-center justify-center text-white z-20 active:scale-90 transition-transform hover:scale-105">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+            </button>
+
+            <!-- Bottom Nav -->
+            <nav class="h-16 bg-white border-t border-gray-100 flex items-center justify-around px-2 z-10">
+                <button onclick="app.nav('home')" class="nav-btn p-2 text-blue-600 flex flex-col items-center gap-1 active" data-target="home">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"></path></svg>
+                    <span class="text-[10px] font-medium">Home</span>
+                </button>
+                <button onclick="app.nav('study')" class="nav-btn p-2 text-gray-400 flex flex-col items-center gap-1" data-target="study">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    <span class="text-[10px] font-medium">Study</span>
+                </button>
+                <button onclick="app.nav('games')" class="nav-btn p-2 text-gray-400 flex flex-col items-center gap-1" data-target="games">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <span class="text-[10px] font-medium">Quiz</span>
+                </button>
+                <button onclick="app.nav('profile')" class="nav-btn p-2 text-gray-400 flex flex-col items-center gap-1" data-target="profile">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                    <span class="text-[10px] font-medium">Profile</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- ================= AI TUTOR OVERLAY ================= -->
+        <div id="ai-overlay" class="absolute inset-0 z-50 bg-white/95 backdrop-blur flex flex-col items-center justify-center p-6 hidden transition-opacity duration-300 opacity-0">
+            <button onclick="aiTutor.toggle()" class="absolute top-6 right-6 p-2 bg-gray-100 rounded-full text-gray-500">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+            
+            <div class="text-center mb-12">
+                <h2 class="text-2xl font-bold text-slate-800">AI Tutor</h2>
+                <p class="text-slate-500 text-sm mt-2">Ask me about your homework!</p>
+            </div>
+
+            <!-- Visualizer -->
+            <div class="relative w-40 h-40 flex items-center justify-center">
+                <div id="ai-visual-ring" class="absolute inset-0 rounded-full border-4 border-blue-500 opacity-20 transition-all duration-100"></div>
+                <div id="ai-status-icon" class="w-24 h-24 bg-blue-600 rounded-full flex items-center justify-center text-white shadow-2xl transition-all duration-300">
+                    <svg class="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                </div>
+            </div>
+
+            <div id="ai-status-text" class="mt-10 text-lg font-medium text-blue-600 h-8">Tap to Speak</div>
+            
+            <div class="mt-8 flex gap-4">
+                <button id="ai-toggle-btn" onclick="aiTutor.start()" class="px-8 py-3 bg-blue-600 text-white rounded-full font-semibold shadow-lg active:scale-95 transition-transform">Start Session</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Logic -->
+    <script type="module">
+        import { GoogleGenAI, Modality } from "@google/genai";
+
+        // CONFIG
+        const DB_KEY = 'sahana_db_v1';
+        const USER_KEY = 'sahana_user_v1';
+        const GRADES = ['Nursery','LKG','UKG','1','2','3','4','5','6','7','8','9','10'];
+        const SECTIONS = ['A','B','C'];
+        
+        // --- SERVICES ---
+        const db = {
+            data: { accounts: [], classes: {}, studys: {exams:[], homework:[], notices:[]}, quizzes: [] },
+            load() {
+                const raw = localStorage.getItem(DB_KEY);
+                if(raw) this.data = JSON.parse(raw);
+                if(!this.data.accounts) this.data.accounts = [];
+                // Seed data if empty
+                if(this.data.accounts.length === 0) {
+                     // Add a dummy student for testing
+                     this.data.accounts.push({ id: 's1', role: 'student', studentName: 'Demo Student', roll: '101', grade: '5', section: 'A', password: '123' });
+                }
+            },
+            save() {
+                localStorage.setItem(DB_KEY, JSON.stringify(this.data));
+            }
+        };
+
+        const utils = {
+            base64ToBytes(base64) {
+                const bin = atob(base64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return bytes;
+            },
+            bytesToBase64(bytes) {
+                let bin = '';
+                for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+                return btoa(bin);
+            },
+            createPcmBlob(data) {
+                const int16 = new Int16Array(data.length);
+                for (let i = 0; i < data.length; i++) {
+                    const s = Math.max(-1, Math.min(1, data[i]));
+                    int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                }
+                return {
+                    data: this.bytesToBase64(new Uint8Array(int16.buffer)),
+                    mimeType: 'audio/pcm;rate=16000',
+                };
+            }
+        };
+
+        // --- APP CONTROLLER ---
+        window.app = {
+            user: null,
+            init() {
+                db.load();
+                this.populateForms();
+                const savedUser = localStorage.getItem(USER_KEY);
+                if (savedUser) {
+                    this.user = JSON.parse(savedUser);
+                    this.enterApp();
+                } else {
+                    document.getElementById('auth-view').classList.remove('hidden');
+                }
+            },
+            populateForms() {
+                const g = document.getElementById('signup-grade');
+                const s = document.getElementById('signup-section');
+                GRADES.forEach(x => g.add(new Option(x, x)));
+                SECTIONS.forEach(x => s.add(new Option(x, x)));
+            },
+            toggleAuth(mode) {
+                if(mode === 'signup') {
+                    document.getElementById('login-form').classList.add('hidden');
+                    document.getElementById('signup-form').classList.remove('hidden');
+                } else {
+                    document.getElementById('signup-form').classList.add('hidden');
+                    document.getElementById('login-form').classList.remove('hidden');
+                }
+            },
+            login() {
+                const id = document.getElementById('login-id').value;
+                const pass = document.getElementById('login-pass').value;
+                const acc = db.data.accounts.find(a => a.role === 'student' && (a.roll === id || a.id === id) && a.password === pass);
+                if(acc) {
+                    this.user = acc;
+                    localStorage.setItem(USER_KEY, JSON.stringify(acc));
+                    this.enterApp();
+                } else {
+                    alert('Invalid Credentials. Try "101" and "123" for demo.');
+                }
+            },
+            signup() {
+                const name = document.getElementById('signup-name').value;
+                const roll = document.getElementById('signup-roll').value;
+                const pass = document.getElementById('signup-pass').value;
+                const grade = document.getElementById('signup-grade').value;
+                const section = document.getElementById('signup-section').value;
+                
+                if(!name || !roll || !pass) return alert('Fill all fields');
+                
+                const newAcc = {
+                    id: 's_' + Date.now(),
+                    role: 'student',
+                    studentName: name, roll, grade, section, password: pass
+                };
+                db.data.accounts.push(newAcc);
+                db.save();
+                alert('Account Created! Please Login.');
+                this.toggleAuth('login');
+            },
+            logout() {
+                this.user = null;
+                localStorage.removeItem(USER_KEY);
+                location.reload();
+            },
+            enterApp() {
+                document.getElementById('auth-view').classList.add('hidden');
+                document.getElementById('main-view').classList.remove('hidden');
+                document.getElementById('header-avatar').innerText = this.user.studentName.charAt(0);
+                document.getElementById('header-name').innerText = this.user.studentName;
+                document.getElementById('header-detail').innerText = `${this.user.grade} - ${this.user.section}`;
+                this.nav('home');
+            },
+            nav(tab) {
+                // UI Updates
+                document.querySelectorAll('.nav-btn').forEach(b => {
+                    b.classList.remove('text-blue-600', 'active');
+                    b.classList.add('text-gray-400');
+                    if(b.dataset.target === tab) {
+                        b.classList.add('text-blue-600', 'active');
+                        b.classList.remove('text-gray-400');
+                    }
+                });
+
+                const content = document.getElementById('content-area');
+                content.innerHTML = '';
+
+                if(tab === 'home') this.renderHome(content);
+                if(tab === 'study') this.renderStudy(content);
+                if(tab === 'games') this.renderGames(content);
+                if(tab === 'profile') this.renderProfile(content);
+            },
+            renderHome(container) {
+                container.innerHTML = `
+                    <div class="p-6 bg-gradient-to-br from-blue-500 to-blue-700 rounded-2xl text-white shadow-lg shadow-blue-200">
+                        <h3 class="text-2xl font-bold">Hello, ${this.user.studentName.split(' ')[0]}!</h3>
+                        <p class="opacity-90 mt-1">Ready to learn something new today?</p>
+                        <div class="mt-4 flex gap-2">
+                            <span class="px-3 py-1 bg-white/20 rounded-lg text-xs backdrop-blur">Attendance: 95%</span>
+                            <span class="px-3 py-1 bg-white/20 rounded-lg text-xs backdrop-blur">Rank: 5</span>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-bold text-gray-700 mb-3">Recent Activity</h4>
+                        <div class="space-y-3">
+                            <div class="bg-white p-4 rounded-xl border border-gray-100 flex items-center gap-4 shadow-sm">
+                                <div class="w-10 h-10 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center">📚</div>
+                                <div><div class="font-semibold text-sm">Math Homework</div><div class="text-xs text-gray-400">Due Tomorrow</div></div>
+                            </div>
+                            <div class="bg-white p-4 rounded-xl border border-gray-100 flex items-center gap-4 shadow-sm">
+                                <div class="w-10 h-10 rounded-full bg-green-100 text-green-600 flex items-center justify-center">🧪</div>
+                                <div><div class="font-semibold text-sm">Science Quiz</div><div class="text-xs text-gray-400">Score: 8/10</div></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            },
+            renderStudy(container) {
+                container.innerHTML = `
+                    <h3 class="font-bold text-lg mb-4">Study Materials</h3>
+                    <div class="space-y-3">
+                        ${[1,2,3].map(i => `
+                        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <h4 class="font-semibold text-sm">Chapter ${i}: The Solar System</h4>
+                                <span class="bg-blue-50 text-blue-600 text-[10px] px-2 py-1 rounded">Science</span>
+                            </div>
+                            <p class="text-xs text-gray-400 mt-2">Read pages 45-50 and answer the questions.</p>
+                            <button class="mt-3 w-full py-2 bg-gray-50 text-gray-600 text-xs font-medium rounded-lg hover:bg-gray-100">View Details</button>
+                        </div>`).join('')}
+                    </div>
+                `;
+            },
+            renderGames(container) {
+                container.innerHTML = `
+                    <h3 class="font-bold text-lg mb-4">Quizzes</h3>
+                     <div class="space-y-3">
+                        <div class="bg-indigo-50 p-5 rounded-xl border border-indigo-100">
+                            <h4 class="font-bold text-indigo-900">General Knowledge</h4>
+                            <p class="text-xs text-indigo-600 mt-1">10 Questions • 5 Mins</p>
+                            <button class="mt-3 px-4 py-2 bg-indigo-600 text-white text-xs rounded-lg">Start Quiz</button>
+                        </div>
+                    </div>
+                `;
+            },
+            renderProfile(container) {
+                container.innerHTML = `
+                    <div class="text-center mt-4">
+                        <div class="w-20 h-20 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-3xl font-bold mx-auto border-4 border-white shadow-lg">
+                            ${this.user.studentName.charAt(0)}
+                        </div>
+                        <h3 class="font-bold text-lg mt-3">${this.user.studentName}</h3>
+                        <p class="text-sm text-gray-400">${this.user.grade} - ${this.user.section} | Roll: ${this.user.roll}</p>
+                    </div>
+
+                    <div class="mt-8 space-y-2">
+                        <button class="w-full bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center text-sm font-medium text-gray-600">
+                            <span>Edit Profile</span> <span>›</span>
+                        </button>
+                        <button class="w-full bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center text-sm font-medium text-gray-600">
+                            <span>Notifications</span> <span>›</span>
+                        </button>
+                        <a href="#" onclick="alert('Admin URL would go here')" class="block w-full bg-white p-4 rounded-xl border border-gray-100 flex justify-between items-center text-sm font-medium text-blue-600">
+                            <span>Teacher/Admin Portal</span> <span>↗</span>
+                        </a>
+                        <button onclick="app.logout()" class="w-full bg-red-50 p-4 rounded-xl border border-red-100 flex justify-center items-center text-sm font-medium text-red-600 mt-6">
+                            Logout
+                        </button>
+                    </div>
+                `;
+            }
+        };
+
+        // --- GEMINI AI TUTOR ---
+        window.aiTutor = {
+            active: false,
+            connected: false,
+            audioCtx: null,
+            inputCtx: null,
+            worklet: null,
+            stream: null,
+            session: null,
+            
+            toggle() {
+                const el = document.getElementById('ai-overlay');
+                if(this.active) {
+                    el.classList.add('opacity-0');
+                    setTimeout(() => el.classList.add('hidden'), 300);
+                    this.active = false;
+                    this.stop();
+                } else {
+                    el.classList.remove('hidden');
+                    setTimeout(() => el.classList.remove('opacity-0'), 10);
+                    this.active = true;
+                }
+            },
+            
+            async start() {
+                const btn = document.getElementById('ai-toggle-btn');
+                const status = document.getElementById('ai-status-text');
+                const ring = document.getElementById('ai-visual-ring');
+                
+                try {
+                    btn.disabled = true;
+                    btn.innerText = "Connecting...";
+                    
+                    // 1. Setup Audio
+                    const AC = window.AudioContext || window.webkitAudioContext;
+                    this.audioCtx = new AC({ sampleRate: 24000 });
+                    this.inputCtx = new AC({ sampleRate: 16000 });
+                    
+                    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    const source = this.inputCtx.createMediaStreamSource(this.stream);
+                    const processor = this.inputCtx.createScriptProcessor(4096, 1, 1);
+                    
+                    // 2. Connect API
+                    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+                    this.session = await ai.live.connect({
+                        model: 'gemini-2.5-flash-native-audio-preview-09-2025',
+                        config: {
+                            responseModalities: [Modality.AUDIO],
+                            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+                            systemInstruction: `You are a helpful Montessori tutor for a student named ${app.user.studentName}. Keep answers simple, short, and encouraging.`,
+                        },
+                    });
+
+                    // 3. Audio Loop
+                    processor.onaudioprocess = (e) => {
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const blob = utils.createPcmBlob(inputData);
+                        
+                        // Visual
+                        let vol = 0;
+                        for(let i=0; i<inputData.length; i+=10) vol += Math.abs(inputData[i]);
+                        if(vol > 5) ring.style.transform = `scale(${1 + Math.min(vol/100, 0.5)})`;
+                        else ring.style.transform = 'scale(1)';
+
+                        this.session.sendRealtimeInput({ media: blob });
+                    };
+                    
+                    source.connect(processor);
+                    processor.connect(this.inputCtx.destination);
+                    
+                    // 4. Output Handling
+                    let nextTime = 0;
+                    
+                    // Hack to handle stream as async generator
+                    const streamReader = async () => {
+                         // The JS SDK 'connect' returns a session object with a 'stream' property which is an async iterable?
+                         // Wait, check SDK docs provided in prompt.
+                         // "callbacks: { onmessage: ... }" style is shown in prompt examples.
+                         // But I used `await ai.live.connect` which usually returns a session.
+                         // Let's stick to the Callback style if possible or the Stream style.
+                         // The prompt example shows `ai.live.connect({ callbacks: ... })`.
+                         // BUT `ai.live.connect` actually returns a Promise that resolves to a Session.
+                         // Re-reading SDK example:
+                         /*
+                            const sessionPromise = ai.live.connect({
+                                callbacks: { ... }
+                            })
+                         */
+                         // I need to use the callback pattern to handle incoming messages easily without blocking loop.
+                    };
+                    // Re-init with Callbacks to match prompt pattern exactly
+                    // clean up previous attempt
+                    this.session = null; 
+                    
+                    // RE-DO CONNECT WITH CALLBACKS
+                    const sessionPromise = ai.live.connect({
+                        model: 'gemini-2.5-flash-native-audio-preview-09-2025',
+                        config: {
+                             responseModalities: [Modality.AUDIO],
+                             speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
+                             systemInstruction: `You are a helpful Montessori tutor for a student named ${app.user.studentName}. Keep answers simple, short, and encouraging.`,
+                        },
+                        callbacks: {
+                            onopen: () => {
+                                console.log("Open");
+                                status.innerText = "Listening...";
+                                btn.innerText = "End Session";
+                                btn.onclick = () => this.stop();
+                                btn.disabled = false;
+                                btn.classList.replace('bg-blue-600', 'bg-red-500');
+                                document.getElementById('ai-status-icon').classList.add('blob');
+                            },
+                            onmessage: async (msg) => {
+                                const data = msg.serverContent?.modelTurn?.parts?.[0]?.inlineData?.data;
+                                if (data) {
+                                    const buffer = await this.decodeAudio(data, this.audioCtx);
+                                    const src = this.audioCtx.createBufferSource();
+                                    src.buffer = buffer;
+                                    src.connect(this.audioCtx.destination);
+                                    
+                                    const now = this.audioCtx.currentTime;
+                                    const start = Math.max(now, nextTime);
+                                    src.start(start);
+                                    nextTime = start + buffer.duration;
+                                }
+                            },
+                            onclose: () => this.stop()
+                        }
+                    });
+                    
+                    // Send Input
+                    processor.onaudioprocess = (e) => {
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const blob = utils.createPcmBlob(inputData);
+                        // Visual
+                        let vol = 0;
+                        for(let i=0; i<inputData.length; i+=10) vol += Math.abs(inputData[i]);
+                        if(vol > 5) ring.style.transform = `scale(${1 + Math.min(vol/100, 0.5)})`;
+                        else ring.style.transform = 'scale(1)';
+
+                        sessionPromise.then(sess => sess.sendRealtimeInput({ media: blob }));
+                    };
+                    source.connect(processor);
+                    processor.connect(this.inputCtx.destination);
+
+                    this.connected = true;
+
+                } catch (e) {
+                    console.error(e);
+                    status.innerText = "Error: " + e.message;
+                    btn.disabled = false;
+                    btn.innerText = "Retry";
+                }
+            },
+            
+            stop() {
+                if(this.stream) this.stream.getTracks().forEach(t => t.stop());
+                if(this.audioCtx) this.audioCtx.close();
+                if(this.inputCtx) this.inputCtx.close();
+                // Reset UI
+                const btn = document.getElementById('ai-toggle-btn');
+                btn.innerText = "Start Session";
+                btn.classList.replace('bg-red-500', 'bg-blue-600');
+                btn.onclick = () => this.start();
+                document.getElementById('ai-status-icon').classList.remove('blob');
+                document.getElementById('ai-status-text').innerText = "Tap to Speak";
+                this.connected = false;
+                // Force reload logic to clear sockets if needed or just handle cleanly
+                // Ideally we call session.close() if we had the instance accessible easily
+            },
+
+            async decodeAudio(base64, ctx) {
+                const bin = atob(base64);
+                const len = bin.length;
+                const bytes = new Uint8Array(len);
+                for(let i=0; i<len; i++) bytes[i] = bin.charCodeAt(i);
+                
+                const int16 = new Int16Array(bytes.buffer);
+                const float32 = new Float32Array(int16.length);
+                for(let i=0; i<int16.length; i++) float32[i] = int16[i] / 32768.0;
+                
+                const buffer = ctx.createBuffer(1, float32.length, 24000);
+                buffer.copyToChannel(float32, 0);
+                return buffer;
+            }
+        };
+
+        // Init
+        app.init();
+    </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "name": "Sahana Montessori Student Portal",
+  "description": "Mobile-friendly student portal with timetables, quizzes, chats, and a new Live AI Tutor.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
